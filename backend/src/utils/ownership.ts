@@ -2,6 +2,7 @@ import type { Context } from 'hono'
 import { and, eq, isNull } from '../db/query.js'
 import { db, schema } from '../db/index.js'
 import { isServiceAuthEnabled } from '../middleware/service-auth.js'
+import { decideOwnerScope } from './owner-scope.js'
 import {
   isPublicUuid,
   newPublicUuid,
@@ -18,16 +19,32 @@ export function getOwnerTenantId(c: Context): string | null {
   return (c.get('ownerTenantId') as string | null | undefined) || null
 }
 
-/** Tenant isolation is on when a service key is configured AND the caller sent an owner id. */
+/** Tenant isolation is on when a service key is configured. */
 export function shouldScopeToOwner(c: Context): boolean {
-  return isServiceAuthEnabled() && Boolean(getOwnerUserId(c))
+  return isServiceAuthEnabled()
 }
 
 export class OwnershipError extends Error {
   status: number
-  constructor(message: string, status = 404) {
+  code?: string
+  constructor(message: string, status = 404, code?: string) {
     super(message)
     this.status = status
+    this.code = code
+  }
+}
+
+/**
+ * Fail closed: when service auth is on, every data route must carry an owner id.
+ *
+ * Previously `shouldScopeToOwner` returned false for a missing owner header, so a
+ * caller holding the service key (or hitting the pod directly) silently saw every
+ * tenant's dramas instead of none.
+ */
+export function assertOwnerScope(c: Context): void {
+  const decision = decideOwnerScope(isServiceAuthEnabled(), getOwnerUserId(c))
+  if (!decision.ok) {
+    throw new OwnershipError(decision.message, decision.status, decision.code)
   }
 }
 
@@ -78,6 +95,7 @@ export async function findEpisodeByRef(ref: string | number): Promise<EpisodeRow
 }
 
 export async function loadOwnedDrama(c: Context, dramaRef: string | number) {
+  assertOwnerScope(c)
   const drama = await findDramaByRef(dramaRef)
   if (!drama || drama.deletedAt) denyMissing()
   if (shouldScopeToOwner(c)) {
@@ -88,6 +106,7 @@ export async function loadOwnedDrama(c: Context, dramaRef: string | number) {
 }
 
 export async function loadOwnedEpisode(c: Context, episodeRef: string | number) {
+  assertOwnerScope(c)
   const episode = await findEpisodeByRef(episodeRef)
   if (!episode || episode.deletedAt) {
     throw new OwnershipError('剧集不存在', 404)
@@ -125,6 +144,7 @@ export async function loadOwnedStoryboard(c: Context, storyboardId: number) {
 }
 
 export function ownerDramaWhere(c: Context) {
+  assertOwnerScope(c)
   const clauses = [isNull(schema.dramas.deletedAt)]
   if (shouldScopeToOwner(c)) {
     clauses.push(eq(schema.dramas.ownerUserId, getOwnerUserId(c)!))

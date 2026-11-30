@@ -3,7 +3,7 @@ import { and, eq, isNull, desc } from '../db/query.js'
 import { db, getInsertId, schema } from '../db/index.js'
 import { success, badRequest, created, now } from '../utils/response.js'
 import { toSnakeCaseArray } from '../utils/transform.js'
-import { getOwnerTenantId, getOwnerUserId, loadOwnedDrama, loadOwnedEpisode, ownerDramaWhere, ensureDramaUuid, ensureEpisodeUuid } from '../utils/ownership.js'
+import { getOwnerTenantId, getOwnerUserId, loadOwnedDrama, loadOwnedEpisode, ownerDramaWhere, ensureDramaUuid, ensureEpisodeUuid, assertOwnerScope } from '../utils/ownership.js'
 import { toPublicDrama, toPublicEpisode } from '../utils/public-id.js'
 import { defaultDialogueLanguageFromLocale, normalizeDialogueLanguage } from '../services/dialogue-language.js'
 import { DEFAULT_VO_VOICE, normalizeVoVoice } from '../services/vo-voice.js'
@@ -89,6 +89,7 @@ app.get('/', async (c) => {
 
 // POST /dramas - Create drama
 app.post('/', async (c) => {
+  assertOwnerScope(c)
   const body = await c.req.json()
   if (!body.title?.trim()) return badRequest(c, 'title required')
   const ts = now()

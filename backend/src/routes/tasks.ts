@@ -4,7 +4,7 @@ import { db, schema } from '../db/index.js'
 import { success, created, badRequest } from '../utils/response.js'
 import { generateImage, generateVideo, cancelGenerationTask } from '../services/generation.js'
 import { logTaskError, logTaskPayload, logTaskStart, logTaskSuccess } from '../utils/task-logger.js'
-import { loadOwnedDrama, loadOwnedStoryboard, shouldScopeToOwner, getOwnerUserId } from '../utils/ownership.js'
+import { loadOwnedDrama, loadOwnedStoryboard, shouldScopeToOwner, getOwnerUserId, assertOwnerScope } from '../utils/ownership.js'
 import { toSnakeCase } from '../utils/transform.js'
 
 const app = new Hono()
@@ -132,6 +132,7 @@ app.get('/', async (c) => {
   }
 
   if (shouldScopeToOwner(c) && !dramaId) {
+    assertOwnerScope(c)
     const owner = getOwnerUserId(c)!
     const owned = await db.select({ id: schema.dramas.id }).from(schema.dramas)
       .where(and(eq(schema.dramas.ownerUserId, owner), isNull(schema.dramas.deletedAt)))

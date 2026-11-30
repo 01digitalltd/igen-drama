@@ -74,6 +74,10 @@ export const errorHandler: MiddlewareHandler = async (c, next) => {
     const status = err.status || 500
     console.error(`${colors.red}[ERROR]${colors.reset} ${c.req.method} ${c.req.path}`)
     console.error(err.stack || err.message || err)
-    return c.json({ code: status, message: err.message || 'Internal Server Error' }, status as 400)
+    const payload: Record<string, unknown> = {
+      code: err.code || status,
+      message: err.message || 'Internal Server Error',
+    }
+    return c.json(payload, status as 400)
   }
 }
