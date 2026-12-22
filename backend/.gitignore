@@ -3,3 +3,6 @@ dist/
 *.js
 *.d.ts
 *.map
+
+.pnpm-store/
+node_modules/.pnpm-store/

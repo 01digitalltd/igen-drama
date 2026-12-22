@@ -1,0 +1,6 @@
+allowBuilds:
+  dotenv: true
+  esbuild: true
+  ffmpeg-static: true
+  ffprobe-static: true
+  sharp: true
