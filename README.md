@@ -124,10 +124,10 @@ git clone https://github.com/chatfire-AI/huobao-drama.git
 cd huobao-drama
 
 # 安装后端依赖
-cd backend && npm install
+cd backend && pnpm install
 
 # 安装前端依赖
-cd ../frontend && npm install
+cd ../frontend && pnpm install
 ```
 
 ### 🎯 启动项目

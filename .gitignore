@@ -47,3 +47,6 @@ temp/
 # Agent workspace (skills 保持跟踪，其余产出忽略)
 backend/workspace/*
 !backend/workspace/skills/
+
+.pnpm-store/
+node_modules/.pnpm-store/

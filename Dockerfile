@@ -8,13 +8,14 @@
 FROM node:26.12.1-bookworm-slim AS frontend-build
 
 ARG NPM_REGISTRY=https://registry.npmmirror.com
-RUN npm config set registry "$NPM_REGISTRY"
+RUN npm config set registry "$NPM_REGISTRY" \
+ && npm install -g pnpm@12.30.1
 
 WORKDIR /app/frontend
-COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile --config.strict-dep-builds=false
 COPY frontend/ ./
-RUN npm run generate
+RUN pnpm run generate
 
 # ── Stage 2: Build backend native modules ────────────────────
 FROM node:26.12.1-bookworm-slim AS backend-build
@@ -34,7 +35,8 @@ RUN set -eux; \
 # pip 换国内源(当前构建未直接用 pip,预置配置;阿里云: https://mirrors.aliyun.com/pypi/simple/)
 RUN printf '[global]\nindex-url = https://pypi.tuna.tsinghua.edu.cn/simple\n' > /etc/pip.conf
 
-RUN npm config set registry "$NPM_REGISTRY"
+RUN npm config set registry "$NPM_REGISTRY" \
+ && npm install -g pnpm@12.30.1
 
 # ffmpeg-static postinstall 从 GitHub releases 下载二进制,改走 npmmirror 镜像;
 # disturl 供 node-gyp 下载 node headers 时使用
@@ -46,10 +48,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app/backend
-COPY backend/package.json backend/package-lock.json ./
+COPY backend/package.json backend/pnpm-lock.yaml backend/pnpm-workspace.yaml ./
 
 # Production deps only (native modules compiled here)
-RUN npm ci --omit=dev
+RUN pnpm install --frozen-lockfile --prod --config.strict-dep-builds=false
 
 # ── Stage 3: Production image (lean) ────────────────────────
 FROM node:26.12.1-bookworm-slim
@@ -58,13 +60,14 @@ ARG NPM_REGISTRY=https://registry.npmmirror.com
 
 # tsx 直接运行 TS 源码;ffmpeg 用 npm 包 ffmpeg-static/ffprobe-static 内置二进制,无需系统安装
 # tsx >= 4.21.1 uses module.registerHooks() on Node 26 (DEP0205).
+# Final image only needs the tsx CLI; dependency installs use pnpm in build stages.
 RUN npm config set registry "$NPM_REGISTRY" && npm i -g tsx@4.21.1
 
 WORKDIR /app
 
 # Pre-built node_modules (production only, native modules ready)
 COPY --from=backend-build /app/backend/node_modules ./backend/node_modules
-COPY backend/package.json backend/package-lock.json ./backend/
+COPY backend/package.json backend/pnpm-lock.yaml backend/pnpm-workspace.yaml ./backend/
 
 # Backend source
 COPY backend/src ./backend/src
